@@ -1,0 +1,7 @@
+{
+  "trio_id": "aov-by-traffic-source",
+  "question": "What is the average order value by traffic source?",
+  "tags": ["aov", "average", "order", "value", "traffic", "marketing", "channel"],
+  "sql": "SELECT u.traffic_source, COUNT(DISTINCT o.order_id) AS orders, ROUND(SUM(oi.sale_price) / COUNT(DISTINCT o.order_id), 2) AS avg_order_value FROM `bigquery-public-data.thelook_ecommerce.orders` o JOIN `bigquery-public-data.thelook_ecommerce.order_items` oi ON oi.order_id = o.order_id JOIN `bigquery-public-data.thelook_ecommerce.users` u ON u.id = o.user_id WHERE oi.status = 'Complete' GROUP BY 1 ORDER BY avg_order_value DESC LIMIT 10",
+  "report": "AOV must be computed as revenue divided by distinct orders, never by averaging line items. Compare channels against the overall AOV and flag any channel that brings many orders at a low value - that is a margin conversation, not a growth one."
+}

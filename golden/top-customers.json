@@ -1,0 +1,7 @@
+{
+  "trio_id": "top-customers",
+  "question": "Who are our top customers by total spend?",
+  "tags": ["customers", "spend", "ranking", "best", "top"],
+  "sql": "SELECT u.id AS user_id, u.first_name, u.last_name, COUNT(DISTINCT oi.order_id) AS orders, ROUND(SUM(oi.sale_price), 2) AS total_spend FROM `bigquery-public-data.thelook_ecommerce.order_items` oi JOIN `bigquery-public-data.thelook_ecommerce.users` u ON u.id = oi.user_id WHERE oi.status = 'Complete' GROUP BY 1, 2, 3 ORDER BY total_spend DESC LIMIT 10",
+  "report": "Our top customers are concentrated at the high end: the #1 customer has spent roughly 2x the #10. Completed orders only - returns and cancellations are excluded so spend reflects realized revenue. Recommended framing: name the top 3, give the spend range for the rest, and note repeat-purchase count as the loyalty signal."
+}

@@ -1,0 +1,7 @@
+{
+  "trio_id": "state-spend-comparison",
+  "question": "How does customer spending in one state compare to another, and which states underspend?",
+  "tags": ["state", "geography", "comparison", "underspending", "spend", "customers"],
+  "sql": "SELECT u.state, COUNT(DISTINCT u.id) AS customers, ROUND(SUM(oi.sale_price), 2) AS revenue, ROUND(SUM(oi.sale_price) / COUNT(DISTINCT u.id), 2) AS spend_per_customer FROM `bigquery-public-data.thelook_ecommerce.users` u LEFT JOIN `bigquery-public-data.thelook_ecommerce.order_items` oi ON oi.user_id = u.id AND oi.status = 'Complete' GROUP BY 1 HAVING customers >= 100 ORDER BY spend_per_customer ASC LIMIT 51",
+  "report": "The right metric for under/over-spending is spend per customer, not total revenue - big states always win on totals. Filter out states with tiny customer counts (noise). When comparing two states, show both their spend_per_customer and customer base size, then note the gap in percentage terms."
+}

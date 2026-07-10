@@ -1,0 +1,7 @@
+{
+  "trio_id": "monthly-revenue",
+  "question": "What is our monthly revenue trend over the last year?",
+  "tags": ["revenue", "monthly", "trend", "time", "sales"],
+  "sql": "SELECT FORMAT_TIMESTAMP('%Y-%m', oi.created_at) AS month, ROUND(SUM(oi.sale_price), 2) AS revenue, COUNT(DISTINCT oi.order_id) AS orders FROM `bigquery-public-data.thelook_ecommerce.order_items` oi WHERE oi.status = 'Complete' AND oi.created_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 12 MONTH) GROUP BY 1 ORDER BY 1 LIMIT 24",
+  "report": "Revenue is defined as the sum of completed order_items.sale_price - the analyst convention for this warehouse. Present as a month-by-month table, call out the best and worst month, and give the month-over-month direction in the closing sentence. Note that the current month is partial and should not be compared directly."
+}
