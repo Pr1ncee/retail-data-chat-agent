@@ -23,27 +23,38 @@ class BigQueryRunner:
             logging.error(f"Failed to initialize BigQuery client: {str(e)}")
             raise
     
-    def execute_query(self, sql_query: str) -> pd.DataFrame:
+    def execute_query(
+        self,
+        sql_query: str,
+        *,
+        maximum_bytes_billed: Optional[int] = None,
+        timeout: Optional[float] = None,
+    ) -> pd.DataFrame:
         """Execute a SQL query and return results as a DataFrame.
-        
+
         Args:
             sql_query: The SQL query to execute.
-            
+            maximum_bytes_billed: Hard cost cap; BigQuery rejects costlier queries.
+            timeout: Seconds to wait for the result.
+
         Returns:
             DataFrame containing the query results.
-            
+
         Raises:
             Exception: If query execution fails.
         """
         try:
-            logging.info(f"Executing BigQuery query")
-            query_job = self.client.query(sql_query)
-            df = query_job.result().to_dataframe()
+            logging.info("Executing BigQuery query")
+            job_config = bigquery.QueryJobConfig()
+            if maximum_bytes_billed:
+                job_config.maximum_bytes_billed = maximum_bytes_billed
+            query_job = self.client.query(sql_query, job_config=job_config)
+            df = query_job.result(timeout=timeout).to_dataframe()
             logging.info(f"Query completed successfully, returned {len(df)} rows")
             return df
         except Exception as e:
             logging.error(f"BigQuery execution failed: {str(e)}")
-            raise 
+            raise
 
     def get_table_schema(self, table_name: str) -> List[Dict[str, Any]]:
         """Get schema information for a specific table.
