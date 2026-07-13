@@ -1,5 +1,3 @@
-import pytest
-
 from agent.config import ALLOWED_TABLES, DATASET, HARD_BLOCKED_COLUMNS
 from agent.sql_policy import validate_sql
 
