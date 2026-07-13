@@ -30,7 +30,7 @@ def main() -> int:
         print("ERROR: GOOGLE_API_KEY is not set. Copy .env.example to .env and fill it in.")
         return 1
 
-    from bq_client import BigQueryRunner
+    from agent.bq_client import BigQueryRunner
     try:
         runner = BigQueryRunner(project_id=settings.bq_project)
     except Exception as e:  # noqa: BLE001

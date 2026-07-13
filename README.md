@@ -12,9 +12,8 @@ Full high-level design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## What the prototype implements
 
-Per the PRD in [test_task.md](test_task.md), the prototype fully implements the
-three requirements chosen from the "at least 2" ask, plus three more in a lite
-form.
+Per the assignment PRD, the prototype fully implements the three requirements
+chosen from the "at least 2" ask, plus three more in a lite form.
 
 | PRD requirement | Where implemented | Where tested |
 |---|---|---|
