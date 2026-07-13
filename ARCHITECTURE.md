@@ -67,135 +67,15 @@ traced.
 
 ### 2.1 Component view
 
-```mermaid
-flowchart TB
-    subgraph Clients
-        CLI["CLI chat client"]
-        SLACK["Slack / Web (future)"]
-        ADMIN["Admin console<br/>(persona editor, trio review)"]
-    end
-
-    subgraph Edge["API Edge — Cloud Run + Identity-Aware Proxy"]
-        GW["Agent API service<br/>REST + SSE streaming<br/>authn, rate limiting, session mgmt"]
-    end
-
-    subgraph Agent["Agent Service — LangGraph on Cloud Run"]
-        GUARD["Input guardrails<br/>intent gate + injection screen"]
-        ROUTER["Intent router<br/>analysis / schema / reports mgmt / chat"]
-        RETR["Golden retriever<br/>top-k trio few-shots"]
-        SQLGEN["SQL generator<br/>Gemini 2.5 Flash / Pro"]
-        SQLVAL["SQL policy engine<br/>sqlglot AST: SELECT-only,<br/>PII column blocklist, LIMIT, cost cap"]
-        EXEC["BigQuery executor<br/>read-only SA, bytes-billed cap"]
-        HEAL["Self-correction loop<br/>max 2 retries, error-aware"]
-        MASK["PII output masker<br/>deterministic regex + DLP"]
-        REPORT["Report generator<br/>persona + user prefs applied"]
-        HITL["Delete confirmation<br/>LangGraph interrupt()"]
-        OUTGUARD["Output guardrails<br/>final PII / policy scan"]
-    end
-
-    subgraph Stores["State & Knowledge"]
-        PG[("Cloud SQL Postgres<br/>checkpoints, saved reports,<br/>user prefs, audit log")]
-        GCS[("GCS Golden Bucket<br/>trios: canonical JSON, versioned")]
-        BQV[("BigQuery trio index<br/>embeddings + VECTOR_SEARCH")]
-        CFG[("Prompt/Persona store<br/>versioned configs, hot-reload")]
-    end
-
-    subgraph Data["Analytical Data"]
-        BQ[("BigQuery<br/>thelook_ecommerce<br/>via authorized views, no PII columns")]
-    end
-
-    subgraph LLM["Model layer"]
-        VERTEX["Vertex AI<br/>Gemini 2.5 Flash primary<br/>Gemini 2.5 Pro escalation"]
-        FALLBACK["Fallback provider<br/>OpenRouter / secondary region"]
-    end
-
-    subgraph Learn["Learning & Ops (async)"]
-        FEED["Feedback collector<br/>thumbs, corrections"]
-        PROMO["Trio promotion pipeline<br/>candidate → judge screen →<br/>analyst review → publish"]
-        EMB["Nightly embed & index job<br/>Cloud Scheduler + Cloud Run job"]
-        OBS["Observability<br/>LangSmith traces +<br/>Cloud Monitoring/Trace + alerts"]
-        EVAL["Eval harness (CI)<br/>golden set, PII red-team,<br/>LLM-as-judge"]
-    end
-
-    CLI --> GW
-    SLACK --> GW
-    ADMIN --> CFG
-    ADMIN --> PROMO
-    GW --> GUARD --> ROUTER
-    ROUTER --> RETR --> SQLGEN --> SQLVAL --> EXEC --> MASK --> REPORT --> OUTGUARD --> GW
-    ROUTER --> HITL
-    SQLVAL -- "reject + reason" --> HEAL
-    EXEC -- "error / empty" --> HEAL
-    HEAL --> SQLGEN
-    HITL -- "preview / soft delete / audit" --> PG
-    GW -- "load & save session checkpoints" --> PG
-    REPORT -- "read user prefs" --> PG
-    SQLGEN -- "read instruction blocks" --> CFG
-    REPORT -- "read active persona" --> CFG
-    SQLGEN -.-> VERTEX
-    REPORT -.-> VERTEX
-    VERTEX -. "outage" .-> FALLBACK
-    RETR --> BQV
-    EXEC --> BQ
-    REPORT --> FEED --> PROMO --> GCS
-    GCS --> EMB --> BQV
-    Agent -.-> OBS
-    EVAL -.-> Agent
-```
+![Component view](docs/imgs/component_view_diagram.png)
 
 ### 2.2 Query lifecycle
 
-```mermaid
-sequenceDiagram
-    participant U as Manager
-    participant API as Agent API
-    participant G as Guardrails
-    participant R as Golden Retriever
-    participant S as SQL Gen (Gemini)
-    participant V as SQL Policy Engine
-    participant B as BigQuery
-    participant M as PII Masker
-    participant W as Report Writer (Gemini)
-
-    U->>API: "Why are users in TX underspending vs CA?"
-    API->>G: classify intent, screen injection
-    G->>R: analysis question ✓
-    R->>R: embed question, VECTOR_SEARCH top-k trios
-    R->>S: schema + k similar trios (few-shot)
-    S->>V: candidate SQL
-    V->>V: parse AST: SELECT-only? PII cols? LIMIT? est. cost?
-    alt policy violation or syntax error
-        V-->>S: rejection reason (retry 1 of 2)
-        S->>V: corrected SQL
-    end
-    V->>B: execute (read-only SA, bytes cap, timeout)
-    alt runtime error or empty result
-        B-->>S: error class + message (retry ≤ 2)
-    end
-    B->>M: result DataFrame
-    M->>M: column blocklist + regex/DLP scan → mask
-    M->>W: masked data + persona + user prefs + trio report styles
-    W->>API: report (stream) + suggested follow-ups
-    API->>U: rendered answer + "Save report?" + like/dislike
-```
+![Query lifecycle](docs/imgs/query_lifecycle.png)
 
 ### 2.3 Destructive-operation confirmation flow
 
-```mermaid
-stateDiagram-v2
-    [*] --> ParseIntent: "Delete all reports mentioning Client X"
-    ParseIntent --> ResolveScope: build filter (owner = caller, always)
-    ResolveScope --> Preview: dry-run query → matching reports
-    Preview --> NothingToDo: 0 matches → inform user
-    Preview --> AwaitConfirm: show titles + count,\ngraph pauses via interrupt()
-    AwaitConfirm --> Cancelled: anything except explicit confirm
-    AwaitConfirm --> Execute: explicit confirm ("delete 3 reports")
-    Execute --> SoftDelete: set deleted_at (30-day undo)
-    SoftDelete --> Audit: append audit-log entry
-    Audit --> [*]: "Deleted 3 reports. Undo available for 30 days."
-    Cancelled --> [*]
-    NothingToDo --> [*]
-```
+![Destructive-operation confirmation flow](docs/imgs/destructive-operation-confirmation-flow.png)
 
 ---
 
